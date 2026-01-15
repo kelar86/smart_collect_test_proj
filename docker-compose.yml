@@ -1,0 +1,57 @@
+version: "3.9"
+
+services:
+  web:
+    build: .
+    container_name: django_web
+    command: sh -c "uv run python manage.py create_dlx_dlq && uv run python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    depends_on:
+      - postgres
+      - rabbitmq
+
+  worker:
+    build: .
+    container_name: celery_worker
+    command:  uv run python -m celery -A smart_collect_proj worker -l info
+    volumes:
+      - .:/app
+    env_file:
+      - .env
+
+    depends_on:
+      - postgres
+      - rabbitmq
+
+  postgres:
+    image: postgres:16
+    container_name: postgres
+    restart: always
+    environment:
+      POSTGRES_DB: smart_collect
+      POSTGRES_USER: smart_collect
+      POSTGRES_PASSWORD: smart_collect
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: rabbitmq
+    restart: always
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+
+
+volumes:
+  postgres_data:
